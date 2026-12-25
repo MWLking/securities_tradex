@@ -2,7 +2,7 @@ name: Release securities guide
 on:
   push:
     branches: [main]
-    paths: [VERSION, .github/workflows/release.yml]
+    paths: [VERSION]
   workflow_dispatch:
 
 concurrency:
@@ -12,9 +12,11 @@ permissions:
   contents: read
 jobs:
   release:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      actions: write
     steps:
       - uses: actions/checkout@v4
       - name: Test and package
@@ -25,9 +27,6 @@ jobs:
           echo "TAG=v$version" >> "$GITHUB_ENV"
           (cd dist && zip -qr "../securities-tradex-v$version.zip" .)
           sha256sum *.zip > SHA256SUMS.txt
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: dist
       - name: Publish versioned download
         env:
           GH_TOKEN: ${{ github.token }}
@@ -37,16 +36,16 @@ jobs:
           else
             gh release create "$TAG" --target "$GITHUB_SHA" --title "证券业务图谱 $TAG" --notes-file RELEASE_NOTES.md "securities-tradex-$TAG.zip" SHA256SUMS.txt
           fi
-  pages:
-    needs: release
-    runs-on: ubuntu-latest
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
-    steps:
-      - name: Publish tested site
-        id: deploy
-        uses: actions/deploy-pages@v4
+      - name: Sync published files and start Pages deployment
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git fetch origin gh-pages:refs/remotes/origin/gh-pages
+          git worktree add --detach ../published origin/gh-pages
+          rsync -a --delete --exclude='.git' --exclude='.github' dist/ ../published/
+          git -C ../published add -A
+          if ! git -C ../published diff --cached --quiet; then
+            git -C ../published -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Publish $TAG"
+            git -C ../published push origin HEAD:gh-pages
+          fi
+          gh workflow run pages.yml --ref gh-pages

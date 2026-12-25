@@ -2,6 +2,15 @@
 
 面向证券产品、开发和测试人员的中文学习网站，覆盖香港与新加坡市场。20 个业务模块提供主要流程、异常处理、关联表和验收案例。数据字典包含 202 张逻辑表，管理表预览使用 606 条虚构记录。
 
+[在线浏览](https://mwlking.github.io/securities_tradex/) · [下载最新版本](https://github.com/MWLking/securities_tradex/releases/latest)
+
+## 版本维护
+
+1. 在 main 更新 dist 下的网页和 RELEASE_NOTES.md 中的版本说明。
+2. 在同一次提交中递增 VERSION 的版本号，例如 1.0.2。不要带 v 前缀。
+3. GitHub Actions 运行测试，创建 v 版本标签、Release、静态站点 ZIP 和 SHA256SUMS.txt，再同步到 gh-pages 分支并启动 Pages 部署。
+4. 在 Actions 中核对 Release securities guide 与 Deploy Pages from published branch 两项结果。已发布的标签不覆盖，修订请递增版本号。
+
 ## 运行
 
 直接用浏览器打开 `dist/index.html`。项目使用原生 HTML、CSS 和 JavaScript，无需安装依赖或配置数据库。也可以在仓库根目录执行以下命令，然后访问 http://localhost:8000/ 。
