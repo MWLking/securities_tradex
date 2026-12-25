@@ -28,37 +28,58 @@ $('#share').innerHTML=ico('share',17)+'分享链接';
 $('#share').onclick=async()=>{if(location.protocol==='file:'){toast('请直接发送这份 HTML 文件给对方。');return}let url=current==='saved'?location.href.split('#')[0]:location.href;try{await navigator.clipboard.writeText(url);toast(current==='saved'?'已复制首页链接，收藏仅在本机可见':'已复制当前页面链接')}catch{let d=$('dialog');d.querySelector('input').value=url;d.showModal();d.querySelector('input').select()}}
 const search=hint=>`<label class="search">${ico('search',22)}<input type="search" aria-label="搜索" placeholder="${hint}"><kbd>/</kbd></label>`;
 const iconbox=m=>`<span class="tile ${m.color}">${ico(m.icon,25)}</span>`;
-const card=m=>`<article>${mark(m)}<a href="#${m.id}">${iconbox(m)}<div class="desc"><h3>${m.name}<small>${m.abbr}</small></h3><p>${m.desc}</p></div></a><div class="meta">${ico('flow',16)}${m.branches.length+1} 个流程<a href="${goTable(displayKey(m))}">${ico('db',16)}表格预览 · ${m.tables.length}</a></div></article>`;
+const card=m=>`<article>${mark(m)}<a href="#${m.id}">${iconbox(m)}<div class="desc"><h3>${m.name}<small>${m.abbr}</small></h3><p>${m.desc}</p></div></a><div class="meta"><a class="laneCount" href="#${m.id}/steps">${ico("flow",16)}流程 · ${journeys.get(m.id).routes.length}</a><a href="${goTable(displayKey(m))}">${ico('db',16)}表格预览 · ${m.tables.length}</a></div></article>`;
 const match=(...words)=>words.join(' ').toLowerCase().includes(q.toLowerCase());
 function catalog(){
-let items=raw.filter(m=>(current!=='saved'||saved.includes(m.id))&&(!filter||m.group===filter)&&match(...Object.values(m).flat(3)));
+let items=raw.filter(m=>(current!=='saved'||saved.includes(m.id))&&(!filter||m.group===filter)&&(!q||match(...Object.values(m).flat(3),journeys.get(m.id).search,...m.tables.map(t=>fieldWords(tableMap.get(t[0]))))));
 $('#num').textContent=items.length;
 $('#filters').innerHTML=groups.map((g,i)=>`<button data-group="${i}" class="${i===filter?'selected':''}">${g}</button>`).join('');
 $('#views').innerHTML=['grid','list'].map((l,i)=>`<button data-layout="${l}" class="${l===layout?'selected':''}" aria-label="${i?'列表':'网格'}视图">${ico(l,18)}</button>`).join('');
 $('#results').className=layout;$('#results').innerHTML=items.map(card).join('')||`<div class="empty">${current==='saved'&&!saved.length?'还没有收藏。点击模块右上角的书签即可收藏。<a href="#home">浏览模块</a>':'没有匹配的模块。<button data-reset>清除筛选</button>'}</div>`}
 function listPage(){
-const home=current==='home'; main.innerHTML=(home?`<section class="hero"><div class="wrap"><div class="art">${harbour()}</div><div class="intro"><h1>证券业务学习手册</h1><p>从开户到清算交收，系统了解香港与新加坡证券业务。</p>${search("搜索业务模块、流程或数据表")}</div></div></section>`:`<div class="wrap title"><h1>我的收藏</h1><p>收藏仅保存在当前浏览器中。</p>${search("搜索已收藏的模块")}</div>`)+`<section class="wrap catalog"><div class="bar"><h2>${home?'业务模块':'已收藏模块'}<span id="num"></span></h2><div id="views"></div></div><div id="filters"></div><div id="results"></div></section>`;catalog()}
-const rows=arr=>`<div class="rows">${arr.map(([k,t,...f])=>`<div class="tr"><a class="tableLink" href="${goTable(k)}"><strong>${t}</strong><span>预览数据</span></a><code>${k}</code><div>${f.map(a=>`<code>${a}</code>`).join(' ')}</div></div>`).join('')}</div>`;
-function dictionary(){let n=0;$('#entries').innerHTML=dbs.map(m=>{let ts=m.tables.filter(t=>match(m.db,m.name,m.abbr,...t,...tableMap.get(t[0]).columns.map(c=>c.label)));n+=ts.length;return ts.length?`<section class="part"><h2>${m.id==='common'?m.name:`<a href="#${m.id}/tables">${m.name}</a>`}<small>${m.db}</small></h2>${rows(ts)}</section>`:''}).join('')||'<div class="empty">未找到相关数据表。<button data-reset>清除搜索</button></div>';$('#num').textContent=n}
+const home=current==='home'; main.innerHTML=(home?`<section class="hero"><div class="wrap"><div class="art">${harbour()}</div><div class="intro"><h1>证券业务学习手册</h1><p>从开户到清算交收，系统了解香港与新加坡证券业务。</p>${search("搜索模块、流程、异常或字段")}</div></div></section>`:`<div class="wrap title"><h1>我的收藏</h1><p>收藏仅保存在当前浏览器中。</p>${search("搜索已收藏的模块")}</div>`)+`<section class="wrap catalog"><div class="bar"><h2>${home?'业务模块':'已收藏模块'}<span id="num"></span></h2><div id="views"></div></div><div id="filters"></div><div id="results"></div></section>`;catalog()}
+const rows=arr=>`<div class="rows">${arr.map(([k,t])=>{
+ const a=tableMap.get(k);
+ return `<div class="tr"><a class="tableLink" href="${goTable(k)}"><strong>${t}</strong><span>预览数据</span></a>
+ <div><code>${k}</code><br><a class="fieldLink" href="${goTable(k)}/fields">字段说明 · ${a.columns.length} →</a></div>
+ <div><p>${a.rule}</p><details><summary>查看字段清单</summary>${a.columns.map(c=>`<code>${c.label} · ${c.key}</code>`).join(' ')}</details></div></div>`
+ }).join('')}</div>`;
+function dictionary(){let n=0;$('#entries').innerHTML=dbs.map(m=>{let ts=m.tables.filter(t=>match(m.db,m.name,m.abbr,...t,fieldWords(tableMap.get(t[0]))));n+=ts.length;return ts.length?`<section class="part"><h2>${m.id==='common'?m.name:`<a href="#${m.id}/tables">${m.name}</a>`}<small>${m.db}</small></h2>${rows(ts)}</section>`:''}).join('')||'<div class="empty">未找到相关数据表。<button data-reset>清除搜索</button></div>';$('#num').textContent=n}
 const routes=[['现金账户买入','kyc ams cash oms ems trade fee clearing settlement recon gl statement'],['证券转仓','crm ams custody asset recon statement'],['保证金风险处置','asset risk oms ems trade clearing settlement recon'],['第三方授权','crm compliance mandate ams oms trade']];
-function pathway(i){let [name,seq]=routes[i];main.innerHTML=`<div class="wrap reading"><h1>业务流程</h1><p>选择业务场景，按处理顺序查看各模块的职责。实际记账和核对可在多个环节发生。</p><div class="tabs">${routes.map(([t],j)=>`<a class="${j===i?'selected':''}" href="#flow/${j}">${t}</a>`).join('')}</div><div class="pathway">${seq.split(' ').map((k,j)=>{let m=find(k);return `<a href="#${k}/steps"><b>${j+1}</b><div><h3>${m.name}</h3><p>${m.steps.join('　›　')}</p></div></a>`}).join('')}</div></div>`}
+function pathway(i){
+ let common=location.hash.split('/')[1]==='common'
+ const [name,seq]=routes[i]
+ const picks=[[1,6,5,4,5,3,4,4,4,4,5,6],[2,6,5,3,4,4],[6,'b1/2',5,5,3,4,4,4],[1,'b1/2',4,6,2,3]][i]
+ const steps=seq.split(' ').map((id,j)=>{
+   let [key,num]=String(picks[j]).includes('/')?picks[j].split('/'):['m',picks[j]]
+   const r=journeys.get(id).routes.find(a=>a.key===key),n=r.steps[num-1]
+   return {...n,module:id,route:key,title:find(id).name,info:n.title+' · '+n.info}
+ })
+ main.innerHTML=`<div class="wrap reading flowWide"><h1>业务流程</h1><p>跨模块场景列出关键交接点。选择具体业务查看完整泳道、分支和异常处置。</p>
+ <details class="routeIndex" ${common?'':'open'}><summary>按模块查找流程 · ${dbs.length}</summary><div>${dbs.map(m=>`<a href="${flowUrl(m.id)}">${m.name}</a>`).join('')}</div></details>
+ <div class="tabs">${routes.map(([t],j)=>`<a class="${!common&&j===i?'selected':''}" href="#flow/${j}">${t}</a>`).join('')}<a class="${common?'selected':''}" href="#flow/common">公共审批与审计</a></div>
+ <div class="part">${common?lanePage(dbs.at(-1),location.hash.split('/')[2]):`<h2>${name}<small>跨模块泳道图</small></h2>${drawLanes(steps)}`}</div></div>`
+}
 function detail(m,tab){
-let tabs={overview:'业务概览',steps:'流程与异常',tables:'关联数据表',test:'验收案例'};
+let tabs={overview:'业务概览',steps:'流程泳道图',tables:'关联数据表',test:'验收案例'};
 if(!tabs[tab])tab='overview';
-let steps=`<h2>主要流程</h2><ol>${m.steps.map(s=>`<li>${s}</li>`).join('')}</ol>`,branches=`<h2>分支与异常处理</h2>${m.branches.map(([a,b])=>`<div class="branch"><b>${a}</b><p>${b}</p></div>`).join('')}`,test=`<h2>场景练习</h2><p>${m.question}</p><details><summary>查看参考答案与验收要点</summary><p>${m.answer}</p></details>`;
-let body={overview:`<h2>常见状态</h2><div class="states">${m.states.map(s=>`<span>${s}</span>`).join(' › ')}</div>${steps}<h2>相关问题</h2>${m.branches.map(([a,b])=>`<details><summary>${a}</summary><p>${b}</p></details>`).join('')}`,steps:steps+branches,tables:`<h2>${m.db}<small>${m.tables.length} 张表</small></h2><p>点击表名查看模拟记录和字段详情。</p>${rows(m.tables)}`,test}[tab];
-let i=raw.indexOf(m);main.innerHTML=`<div class="wrap reading"><div class="crumb"><a href="#home">模块总览</a>　/　${groups[m.group]}</div><div class="bar">${iconbox(m)}<h1>${m.name}<small>${m.abbr}</small></h1>${mark(m)}</div><p>${m.desc}</p><div class="tabs">${Object.entries(tabs).map(([v,t])=>`<a href="#${m.id}/${v}" class="${v===tab?'selected':''}">${t}</a>`).join('')}</div><a class="modulePreview" href="${goTable(displayKey(m))}">${ico('db',18)}管理表预览 · ${m.tables.length} 张表</a><div class="part">${body}</div><div class="after">${i?`<a href="#${raw[i-1].id}">上一节 · ${raw[i-1].name}</a>`:'<a href="#home">模块总览</a>'}${i<raw.length-1?`<a href="#${raw[i+1].id}">下一节 · ${raw[i+1].name}</a>`:'<a href="#home">返回总览</a>'}</div></div>`}
+let steps=`<h2>主要流程</h2><ol>${m.steps.map(s=>`<li>${s}</li>`).join('')}</ol>`,test=`<h2>场景练习</h2><p>${m.question}</p><details><summary>查看参考答案与验收要点</summary><p>${m.answer}</p></details>`;
+test+=`<h2>异常验收练习</h2>${journeys.get(m.id).errors.map(e=>`<details><summary>${e.title} · ${e.trigger}</summary><p>首要检查　${e.steps[1].info}</p><p>处理要求　${e.steps[2].info}</p><p>验收结果　${e.end}</p><div class="nodeLinks"><a href="${flowUrl(m.id,e.key)}">追踪异常泳道 →</a><a href="${goTable(e.steps[1].table)}/fields">核查${tableMap.get(e.steps[1].table).label}字段 →</a></div></details>`).join('')}`;
+let body={overview:`${learningSteps(m)}<h2>常见状态</h2><div class="states">${m.states.map(s=>`<span>${s}</span>`).join(' › ')}</div>${steps}<h2>相关问题</h2>${m.branches.map(([a,b])=>`<details><summary>${a}</summary><p>${b}</p></details>`).join('')}`,steps:tab==='steps'?lanePage(m,location.hash.split('/')[2]):'',tables:`<h2>${m.db}<small>${m.tables.length} 张表</small></h2><p>点击表名查看模拟记录和字段详情。</p>${rows(m.tables)}`,test}[tab];
+let i=raw.indexOf(m);main.innerHTML=`<div class="wrap reading ${tab==='steps'?'flowWide':''}"><div class="crumb"><a href="#home">模块总览</a>　/　${groups[m.group]}</div><div class="bar">${iconbox(m)}<h1>${m.name}<small>${m.abbr}</small></h1>${mark(m)}</div><p>${m.desc}</p><div class="tabs">${Object.entries(tabs).map(([v,t])=>`<a href="#${m.id}/${v}" class="${v===tab?'selected':''}">${t}</a>`).join('')}</div><a class="modulePreview" href="${goTable(displayKey(m))}">${ico('db',18)}管理表预览 · ${m.tables.length} 张表</a><div class="part">${body}</div><div class="after">${i?`<a href="#${raw[i-1].id}">上一节 · ${raw[i-1].name}</a>`:'<a href="#home">模块总览</a>'}${i<raw.length-1?`<a href="#${raw[i+1].id}">下一节 · ${raw[i+1].name}</a>`:'<a href="#home">返回总览</a>'}</div></div>`}
 function render(){
 let [id,tab]=location.hash.slice(1).split('/'),m=find(id),prev=current;current=m?id:([...Object.keys(pages),'sources'].includes(id)?id:'home');
 let restore=current==="home"&&(find(prev)||prev==="preview");
 if(!restore&&current!=='preview'&&!m){filter=0;q=''}
 $('nav').innerHTML=Object.entries(pages).map(([k,t])=>`<a href="#${k}" class="${(m?'home':current)===k?'active':''}">${k==='saved'?ico('save',16):''}${t}</a>`).join('');
 document.title=(m?.name||pages[current]||'参考资料')+' · 证券业务图谱';
-if(current==="preview")preview(tab,...location.hash.slice(1).split("/").slice(2));else if(m)detail(m,tab);else if(current==='flow')pathway(routes[+tab]?+tab:0);else if(current==='db'){main.innerHTML=`<div class="wrap reading"><h1>数据字典<span id="num"></span></h1><p>按业务模块查找逻辑表与核心字段。表结构用于教学，未列出全部约束与索引。</p>${search('输入表名、字段名或业务关键词')}<div id="entries"></div></div>`;dictionary()}
+if(current==="preview")preview(tab,...location.hash.slice(1).split("/").slice(2));else if(m)detail(m,tab);else if(current==='flow')pathway(routes[+tab]?+tab:0);else if(current==='db'){main.innerHTML=`<div class="wrap reading"><h1>数据字典<span id="num"></span></h1><p>共 ${[...tableMap.values()].reduce((n,t)=>n+t.columns.length,0).toLocaleString()} 个字段。点击字段说明可查业务键、类型、必填条件、校验规则与示例。表结构为教学设计。</p>${search('输入表名、字段名或业务关键词')}<div id="entries"></div></div>`;dictionary()}
 else if(current==='sources'){main.innerHTML=`<div class="wrap reading"><h1>参考资料</h1><p>本手册采用示例系统设计，实际业务需核对最新市场规则、牌照范围和客户协议。</p><div class="part sources"><a href="https://www.hkex.com.hk/Services/Settlement-and-Depository/Settlement?sc_lang=en">香港交易所 · 证券交收与 CCASS</a><a href="https://rulebook.sgx.com/rulebook/92-settlement-basis-and-eligibility-clearing-cdp">新加坡交易所 · 规则 9.2 与 CDP 清算资格</a><a href="https://www.hkex.com.hk/Services/Trading/Securities/Overview/Trading-Mechanism/HKIDR?sc_lang=en">香港交易所 · 投资者识别制度</a><a href="https://www.sfc.hk/en/Rules-and-standards/Account-opening">香港证监会 · 客户开户</a><a href="https://www.mas.gov.sg/-/media/amld-amendments---30-june-2025/mas-notice-sfa04-n02.pdf">新加坡金融管理局 · 资本市场中介反洗钱通知（PDF）</a></div></div>`}
 else listPage();
 let inp=$('.search input');if(inp){inp.value=q;inp.oninput=()=>{q=inp.value.trim();current==='db'?dictionary():catalog()}}
-scrollTo(0,restore?lastScroll:0)}
+scrollTo(0,restore?lastScroll:0)
+if((tab==='steps'||tab==='common')&&location.hash.split('/')[3])$('.focusRow')?.scrollIntoView?.({block:'center'})
+}
 document.addEventListener('click',e=>{
 let t=e.target.closest('button,a');if(!t)return;
 if(current==='home'&&t.matches('article a'))lastScroll=scrollY;
