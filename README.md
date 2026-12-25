@@ -1,13 +1,20 @@
 # 证券业务图谱
 
-面向证券产品、开发和测试人员的中文学习网站，覆盖香港与新加坡市场。20 个业务模块提供主要流程、异常处理、关联表和验收案例。数据字典包含 202 张逻辑表，管理表预览使用 606 条虚构记录。
+面向证券产品、开发和测试人员的中文学习网站，覆盖香港与新加坡市场。20 个业务模块和公共审批与审计合计 21 条主流程、76 条分支、90 项异常处理，共 803 个步骤。数据字典包含 202 张逻辑表、2,541 个字段定义及 606 条虚构记录。
 
 [在线浏览](https://mwlking.github.io/securities_tradex/) · [下载最新版本](https://github.com/MWLking/securities_tradex/releases/latest)
+
+## 学习路径
+
+- [泳道图目录](https://mwlking.github.io/securities_tradex/#flow) 可浏览四个跨模块示例及各模块角色交接。步骤较多时选「紧凑列表」。
+- [出金与付款](https://mwlking.github.io/securities_tradex/#cash/steps/b1) 第 4 步可进入「出金结果未知」，再点「来源步骤」返回查单前的位置。
+- [强平与补款并发](https://mwlking.github.io/securities_tradex/#risk/steps/e4) 展示风险复算、在途委托和停止条件。
+- [委托字段](https://mwlking.github.io/securities_tradex/#preview/trade_order/fields) 可检索字段条件，从「关联流程」回到对应步骤。不同表以独立样本展示，联查以记录详情中的关联入口为准。
 
 ## 版本维护
 
 1. 在 main 更新 dist 下的网页和 RELEASE_NOTES.md 中的版本说明。
-2. 在同一次提交中递增 VERSION 的版本号，例如 1.0.2。不要带 v 前缀。
+2. 在同一次提交中递增 VERSION 的版本号，例如 1.1.1。不要带 v 前缀。
 3. GitHub Actions 运行测试，创建 v 版本标签、Release、静态站点 ZIP 和 SHA256SUMS.txt，再同步到 gh-pages 分支并启动 Pages 部署。
 4. 在 Actions 中核对 Release securities guide 与 Deploy Pages from published branch 两项结果。已发布的标签不覆盖，修订请递增版本号。
 
@@ -29,8 +36,11 @@ python -m http.server 8000 --directory dist
 | dist/app.js、dist/harbour.js | 页面路由、搜索、收藏与海港插画 |
 | dist/data.js | 业务模块、流程、表名和字段定义 |
 | dist/samples.js | 字段中文标签、通用示例及各表专用值 |
+| dist/fields.js、dist/model.js | 逐表业务键与规则、扩展字段、类型、条件和关联定义 |
+| dist/process.js、dist/decisions.js | 主流程、分支节点、来源步骤、进入条件及异常处置 |
+| dist/lanes.js、dist/lanes.css | 角色泳道、分支导航、表与步骤双向定位及字段布局 |
 | dist/preview.js | 表格、排序、筛选、记录详情与关联查询 |
-| tests/smoke.cjs | 使用 Node.js 内置模块检查页面渲染和联查 |
+| tests/smoke.cjs | 使用 Node.js 内置模块检查页面渲染、路径可达性、表字段、联查及关键样本金额 |
 
 在根目录执行 `node tests/smoke.cjs`。测试使用模拟 DOM，布局和触摸操作需在浏览器中检查。
 

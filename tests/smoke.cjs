@@ -55,3 +55,99 @@ assert.equal(content('#sheet').match(/data-row=/g).length, 3);
 document.querySelector('#rowQuery').oninput({target: {value: '9.98'}});
 assert.equal(content('#sheet').match(/data-row=/g).length, 1);
 console.log('PASS', raw.length, 'modules,', tableMap.size, 'tables,', count, 'records');
+
+// Paths must render on direct entry, including redirects from table and exception pages.
+const {journeys, flowUrl, routeUrl, specs, routes} = vm.runInContext('({journeys,flowUrl,routeUrl,specs,routes})', context);
+const usedTables = new Set();
+let routeCount = 0, branchCount = 0, exceptionCount = 0, nodeCount = 0, fields = 0;
+for (const [id, g] of journeys) {
+  assert.ok(g.branches.length && g.errors.length, id);
+  assert.equal(g.routes.length, new Set(g.routes.map(r => r.key)).size);
+  branchCount += g.branches.length;
+  exceptionCount += g.errors.length;
+  for (const r of g.routes) {
+    const url = flowUrl(id, r.key);
+    visit(url);
+    const html = content('main');
+    assert.ok(html.includes('class="laneGrid"') && html.includes(r.title), url);
+    assert.ok(!/undefined|NaN|\[object Object\]/.test(html), url);
+    assert.ok(new Set(r.steps.map(s => s.role)).size >= 2, url);
+    assert.ok(r.steps.length >= 4, url);
+    assert.equal(html.match(/class="connector"/g).length, r.steps.length - 1, url);
+    if (r !== g.main) assert.ok(r.trigger && r.end, url);
+    if (g.errors.includes(r)) assert.ok(r.from, url);
+    if (r.from) {
+      visit(routeUrl(id, r.from.key, r.from.at));
+      assert.ok(content('main').includes('focusRow'), url);
+      assert.ok(content('main').includes('href="' + url + '"'), url);
+    }
+    for (const s of r.steps) {
+      assert.ok(s.role && s.title && s.info && tableMap.has(s.table), url);
+      assert.ok(html.includes('#preview/' + s.table + '/fields'), url);
+      usedTables.add(s.table);
+      nodeCount++;
+    }
+    routeCount++;
+  }
+}
+assert.equal(usedTables.size, tableMap.size);
+assert.equal(specs.size, tableMap.size);
+for (let i = 0; i < routes.length; i++) {
+  visit('#flow/' + i);
+  assert.ok(content('main').includes('class="laneGrid"'));
+  assert.ok(!content('main').includes('undefined'));
+}
+for (const [key, t] of tableMap) {
+  visit('#preview/' + key + '/fields');
+  const html = content('#sheet');
+  assert.equal(html.match(/class="fieldLine"/g).length, t.columns.length, key);
+  assert.ok(content('main').includes('关联流程') && content('main').includes(t.rule), key);
+  assert.ok(!html.includes('undefined'), key);
+  assert.equal(new Set(t.columns.map(c => c.key)).size, t.columns.length);
+  const indexes = t.keys.map(k => t.columns.findIndex(c => c.key === k));
+  assert.ok(indexes.length && indexes.every(i => i >= 0), key);
+  assert.equal(new Set(t.records.map(row => indexes.map(i => row[i]).join('|'))).size, t.records.length, key);
+  for (const c of t.columns) {
+    const name = key + '.' + c.key;
+    assert.ok(c.label && c.type && c.rule && c.need && html.includes(c.key), name);
+    assert.equal(c.vals.length, 3, name);
+    if (c.target) assert.ok(tableMap.has(c.target), name);
+    if (['业务键','必填'].includes(c.need)) assert.ok(!c.vals.includes('—'), name);
+    if (c.type.startsWith('numeric')) assert.ok(c.vals.every(v => /^[-+]?\d+(\.\d+)?%?$|^—$/.test(v)), name);
+    fields++;
+  }
+}
+visit('#preview/trade_order/fields');
+for (const term of ['filled_qty', '累计成交']) {
+  document.querySelector('#rowQuery').oninput({target:{value:term}});
+  assert.ok(content('#sheet').includes('filled_qty'));
+  assert.ok(!content('#sheet').includes('submitted_at'));
+}
+visit('#db');
+document.querySelector('.search input').oninput({target:{value:'filled_qty'}});
+assert.ok(content('#entries').includes('#preview/trade_order/fields'));
+visit('#cash/steps/e2');
+assert.ok(content('main').includes('#cash/steps/b1/4'));
+visit('#oms/steps/e1');
+assert.ok(content('main').includes('#oms/steps/b2/2'));
+visit('#preview/payment_instruction');
+recordDetail(1);
+assert.ok(content('#recordDialog').includes('#preview/payment_callback/payment_id/PAY002'));
+const column = (key, k) => tableMap.get(key).columns.find(c => c.key === k).vals;
+const sum = (key, k) => Math.round(column(key,k).reduce((n,v) => n+Number(v),0)*100)/100;
+assert.equal(sum('trade_execution','fill_qty'),1000);
+assert.equal(sum('trade_execution','gross_amount'),9977);
+assert.equal(sum('trade_fee_detail','actual_amount'),15);
+assert.equal(sum('client_settlement_obligation','cash_due'),-9992);
+assert.equal(sum('journal_line','debit'),sum('journal_line','credit'));
+for (let i=0; i<3; i++) {
+  const v = (key,k) => Number(column(key,k)[i]);
+  const order = k => v('trade_order', k);
+  assert.equal(order('quantity'), order('filled_qty')+order('cancelled_qty')+order('leaves_qty'));
+  assert.equal(v('trade_execution','fill_qty')*v('trade_execution','fill_price'),v('trade_execution','gross_amount'));
+  assert.equal(v('trade_execution','fee_amount'),v('trade_fee_detail','actual_amount'));
+  assert.equal(v('trade_execution','gross_amount')+v('trade_execution','fee_amount'),-v('client_settlement_obligation','cash_due'));
+  const snap = k => v('asset_snapshot',k);
+  assert.equal(snap('cash_total')+snap('market_value')-snap('debt_total'),snap('net_asset'));
+}
+console.log('PASS', journeys.size, 'main,', branchCount, 'branches,', exceptionCount, 'exceptions,', routeCount, 'swimlanes,', nodeCount, 'steps,', fields, 'fields');
