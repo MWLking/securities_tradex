@@ -3,7 +3,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const assert = require('node:assert/strict');
 
-const read = name => fs.readFileSync(path.join(__dirname, '..', 'dist', name), 'utf8');
+const read = name => fs.readFileSync(path.join(__dirname, '..', 'dist', name.split('?')[0]), 'utf8');
 const elements = new Map();
 const document = {
   querySelector(selector) {
@@ -60,6 +60,8 @@ console.log('PASS', raw.length, 'modules,', tableMap.size, 'tables,', count, 're
 const {journeys, flowUrl, routeUrl, specs, routes} = vm.runInContext('({journeys,flowUrl,routeUrl,specs,routes})', context);
 const usedTables = new Set();
 let routeCount = 0, branchCount = 0, exceptionCount = 0, nodeCount = 0, fields = 0;
+let decisions = 0, destinations = 0, branchSteps = 0;
+const references = new Map();
 for (const [id, g] of journeys) {
   assert.ok(g.branches.length && g.errors.length, id);
   assert.equal(g.routes.length, new Set(g.routes.map(r => r.key)).size);
@@ -75,14 +77,36 @@ for (const [id, g] of journeys) {
     assert.ok(r.steps.length >= 4, url);
     assert.equal(html.match(/class="connector"/g).length, r.steps.length - 1, url);
     if (r !== g.main) assert.ok(r.trigger && r.end, url);
-    if (g.errors.includes(r)) assert.ok(r.from, url);
+    if (g.branches.includes(r)) branchSteps += r.steps.length;
+    if (g.errors.includes(r)) {
+      assert.ok(r.from && r.results.length >= 2, url);
+      assert.ok(html.includes('href="' + url + '/results"'));
+      visit(url + '/results');
+      assert.ok(content('main').includes('class="outcomes"'));
+      assert.equal(new Set(r.results.map(x => x.when)).size, r.results.length, url);
+      for (const result of r.results) {
+        decisions++;
+        assert.ok(result.when && result.action && html.includes(result.when) && html.includes(result.action), url);
+        if (!result.href) continue;
+        destinations++;
+        assert.ok(html.includes('href="' + result.href + '"'), url);
+        visit(result.href);
+        const focused = content('main').split('class="laneRow focusRow"')[1]?.split('class="connector"')[0];
+        assert.ok(focused?.includes(result.role) && focused.includes(result.task), result.href);
+        assert.ok(focused.includes('id="lane-' + result.href.split('/').pop() + '"'));
+      }
+    }
     if (r.from) {
       visit(routeUrl(id, r.from.key, r.from.at));
       assert.ok(content('main').includes('focusRow'), url);
       assert.ok(content('main').includes('href="' + url + '"'), url);
     }
-    for (const s of r.steps) {
+    for (const [i,s] of r.steps.entries()) {
       assert.ok(s.role && s.title && s.info && tableMap.has(s.table), url);
+      assert.ok(!s.title.includes('~') && !s.info.includes('~'), url);
+      assert.ok(html.includes('data-step="' + (i+1) + '"'), url);
+      if (!references.has(s.table)) references.set(s.table, []);
+      references.get(s.table).push(routeUrl(id,r.key,i+1));
       assert.ok(html.includes('#preview/' + s.table + '/fields'), url);
       usedTables.add(s.table);
       nodeCount++;
@@ -102,6 +126,7 @@ for (const [key, t] of tableMap) {
   const html = content('#sheet');
   assert.equal(html.match(/class="fieldLine"/g).length, t.columns.length, key);
   assert.ok(content('main').includes('关联流程') && content('main').includes(t.rule), key);
+  for (const url of references.get(key)) assert.ok(content('main').includes('href="' + url + '"'), key + ' ' + url);
   assert.ok(!html.includes('undefined'), key);
   assert.equal(new Set(t.columns.map(c => c.key)).size, t.columns.length);
   const indexes = t.keys.map(k => t.columns.findIndex(c => c.key === k));
@@ -128,6 +153,9 @@ document.querySelector('.search input').oninput({target:{value:'filled_qty'}});
 assert.ok(content('#entries').includes('#preview/trade_order/fields'));
 visit('#cash/steps/e2');
 assert.ok(content('main').includes('#cash/steps/b1/4'));
+for (const target of ['b1/6','b4/3','b2/2','e6/1']) assert.ok(content('main').includes('#cash/steps/' + target));
+visit('#cash/steps/b1');
+assert.ok(content('main').includes('分支 · 银行退汇') && content('main').includes('异常 · 银行退汇'));
 visit('#oms/steps/e1');
 assert.ok(content('main').includes('#oms/steps/b2/2'));
 visit('#preview/payment_instruction');
@@ -151,3 +179,4 @@ for (let i=0; i<3; i++) {
   assert.equal(snap('cash_total')+snap('market_value')-snap('debt_total'),snap('net_asset'));
 }
 console.log('PASS', journeys.size, 'main,', branchCount, 'branches,', exceptionCount, 'exceptions,', routeCount, 'swimlanes,', nodeCount, 'steps,', fields, 'fields');
+console.log('PASS', branchSteps, 'branch steps,', decisions, 'outcomes,', destinations, 'linked steps');

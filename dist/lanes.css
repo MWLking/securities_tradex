@@ -28,7 +28,11 @@ article .meta a:hover,.laneEntry:hover,.fieldLink:hover,.origin:hover,.nodeLinks
 #compact+label{cursor:pointer;color:#00756b;font-weight:600;margin-right:12px;white-space:nowrap}
 .guide{font-size:13px;color:#5d7481}
 .laneScroll{border:1px solid #dce7e8;border-radius:12px;overflow:auto;max-height:78vh;margin-top:6px;scrollbar-color:#adc8c7 #f2f7f6}
-.laneGrid{min-width:var(--chart);--note:clamp(310px,33%,400px);padding-bottom:16px}
+.laneGrid{--note:clamp(270px,32%,385px);padding-bottom:16px}
+.narrowTitle{display:none}
+.laneRow{scroll-margin-top:55px}
+.uses .nodeLinks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(245px,100%),1fr))}
+.uses a{background:#f2f8f6;border-radius:5px;padding:6px 9px}
 .laneHeader,.laneRow{display:grid;grid-template-columns:minmax(0,1fr) var(--note)}
 .laneHeader{position:sticky;top:0;z-index:2;background:#e7f3f1;color:#24544f;text-align:center;margin-bottom:16px;border-bottom:1px solid #cfe2df}
 .laneHeader b{padding:12px 4px;border-right:1px solid #d5e6e5}
@@ -60,6 +64,17 @@ article .meta a:hover,.laneEntry:hover,.fieldLink:hover,.origin:hover,.nodeLinks
 #compact:checked~.laneScroll .laneRow{grid-template-columns:26% 1fr;padding:12px 0;border-bottom:1px solid #e2e9ea}
 #compact:checked~.laneScroll .track{display:block;background:none}
 .nextRoute{padding-top:16px;color:#536979}
+.decisionJump{display:block;width:fit-content;margin:6px 0;color:#057266;font-size:14px;font-weight:600}
+.decisionJump:hover{text-decoration:underline}
+.laneTitle{scroll-margin-top:52px}
+.outcomes{margin-top:20px;scroll-margin-top:20px}
+.outcomes h3{font-size:17px;margin-bottom:10px}
+.outcomes>div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(225px,100%),1fr));gap:10px}
+.outcomes>div>*{display:flex;flex-direction:column;gap:5px;font-size:14px;padding:12px 15px;border:1px solid #d2e6e1;background:#f5faf9;border-radius:9px}
+.outcomes>div>div{border-color:#e7dbcc;background:#fffbf5}
+.outcomes a:hover{border-color:#178776}
+.outcomes b{margin-top:auto;color:#047367;font-size:13px}
+.outcomes span{color:#435b68}
 .caseList{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(248px,100%),1fr));gap:12px}
 .caseList a{display:flex;flex-direction:column;gap:7px;border-radius:10px;padding:15px;border:1px solid #e5e9eb;font-size:14px;color:#506472}
 .caseList strong{color:#934811;font-size:15px}
@@ -116,6 +131,41 @@ article .meta a:hover,.laneEntry:hover,.fieldLink:hover,.origin:hover,.nodeLinks
  .decision b{display:block}
  .decision b:not(:first-child){margin-top:8px}
  .panelBottom{flex-wrap:wrap}
+}
+/* Narrow layouts retain real role columns and connect numbered handoffs.
+   Each row shares its center line with the adjoining SVG elbows. */
+@media screen and (max-width:1000px){
+ .laneScroll{overflow:visible;max-height:none}
+ .laneHeader{top:0;margin:0 0 8px;border-radius:10px 10px 0 0}
+ .laneRow{scroll-margin-top:106px}
+ #compact:not(:checked)~.laneScroll .laneGrid{--rail:min(calc(var(--cols) * 46px),41%);--note:calc(100% - var(--rail));padding-bottom:8px}
+ .laneHeader .track b{display:flex;align-items:center;justify-content:center;writing-mode:vertical-rl;text-orientation:upright;padding:6px 0;font-size:12px;letter-spacing:1px}
+ .laneHeader>b{display:grid;place-items:center;font-size:13px}
+ #compact:not(:checked)~.laneScroll .laneRow .track{position:relative;align-items:center}
+ #compact:not(:checked)~.laneScroll .laneRow .track:before{content:"";position:absolute;left:var(--axis);top:var(--line);height:var(--span);width:2px;transform:translateX(-50%);background:#559997}
+ #compact:not(:checked)~.laneScroll .node{position:relative;justify-self:center;min-height:0;width:min(25px,96%);aspect-ratio:1;padding:0;margin:0;border:none;border-radius:50%;background:#087b70;color:white;font-size:12px;font-weight:650;line-height:1}
+ #compact:not(:checked)~.laneScroll .node>*{display:none}
+ #compact:not(:checked)~.laneScroll .node:before{content:attr(data-step)}
+ .handling #compact:not(:checked)~.laneScroll .node{background:#a54c16}
+ #compact:not(:checked)~.laneScroll .narrowTitle{display:flex;flex-wrap:wrap;align-items:center;gap:3px 8px}
+ .narrowTitle b{color:#087568;font-size:13px}
+ .handling .narrowTitle b{color:#994711}
+ .narrowTitle span{font-size:12px;color:#4d6e74}
+ .narrowTitle strong{width:100%;font-size:15px}
+ .laneRow .explain{padding:8px 11px}
+ .laneRow .nodeLinks a,.laneRow .forks a{padding-block:5px}
+ .laneRow .nodeLinks,.laneRow .forks{row-gap:4px}
+ .focusRow .explain{border-radius:6px;box-shadow:inset 3px 0 #179a83}
+}
+@media screen and (max-width:650px){
+ .top nav{gap:5px;overflow:visible;justify-content:space-between}
+ .top nav a{font-size:clamp(11px,3.48vw,14px)}
+ .top nav a:last-child svg{display:none}
+ .flowWide .part{padding:11px}
+ .laneRow .explain{padding:6px 8px}
+ #compact:not(:checked)~.laneScroll .laneGrid{--rail:min(calc(var(--cols) * 29px),39%)}
+ .laneRow .nodeLinks{gap:2px 8px}
+ .laneRow .forks a{font-size:12px}
 }
 @media print{
  .laneScroll{overflow:visible;max-height:none}

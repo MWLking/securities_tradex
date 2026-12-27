@@ -6,6 +6,8 @@
 
 ## 学习路径
 
+- [出金结果未知](https://mwlking.github.io/securities_tradex/#cash/steps/e2/results) 按银行回执选择四种结果，跳到后续处理岗位。90 项异常共提供 202 种结果，其中 148 种定位到下一步，54 种说明挂起、拒绝或结案条件。
+
 - [泳道图目录](https://mwlking.github.io/securities_tradex/#flow) 可浏览四个跨模块示例及各模块角色交接。步骤较多时选「紧凑列表」。
 - [出金与付款](https://mwlking.github.io/securities_tradex/#cash/steps/b1) 第 4 步可进入「出金结果未知」，再点「来源步骤」返回查单前的位置。
 - [强平与补款并发](https://mwlking.github.io/securities_tradex/#risk/steps/e4) 展示风险复算、在途委托和停止条件。
@@ -13,8 +15,8 @@
 
 ## 版本维护
 
-1. 在 main 更新 dist 下的网页和 RELEASE_NOTES.md 中的版本说明。
-2. 在同一次提交中递增 VERSION 的版本号，例如 1.1.1。不要带 v 前缀。
+1. 在 main 更新 dist 下的网页、页面版本及变更资源的缓存版本和 RELEASE_NOTES.md 中的版本说明。
+2. 在同一次提交中递增 VERSION 的版本号，例如 1.2.1。不要带 v 前缀。
 3. GitHub Actions 运行测试，创建 v 版本标签、Release、静态站点 ZIP 和 SHA256SUMS.txt，再同步到 gh-pages 分支并启动 Pages 部署。
 4. 在 Actions 中核对 Release securities guide 与 Deploy Pages from published branch 两项结果。已发布的标签不覆盖，修订请递增版本号。
 
@@ -38,6 +40,7 @@ python -m http.server 8000 --directory dist
 | dist/samples.js | 字段中文标签、通用示例及各表专用值 |
 | dist/fields.js、dist/model.js | 逐表业务键与规则、扩展字段、类型、条件和关联定义 |
 | dist/process.js、dist/decisions.js | 主流程、分支节点、来源步骤、进入条件及异常处置 |
+| dist/outcomes.js | 异常核查结果、岗位交接与后续流程定位 |
 | dist/lanes.js、dist/lanes.css | 角色泳道、分支导航、表与步骤双向定位及字段布局 |
 | dist/preview.js | 表格、排序、筛选、记录详情与关联查询 |
 | tests/smoke.cjs | 使用 Node.js 内置模块检查页面渲染、路径可达性、表字段、联查及关键样本金额 |

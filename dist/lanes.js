@@ -18,7 +18,9 @@ function buildJourneys(){
    const [title,...steps]=line.slice(1).split('|')
    group.branches.push({key:'b'+(1+group.branches.length),title,steps:steps.map(text=>{
     const n=parseNode(text)
-    return {...n,info:n.title,title:n.title.split(/[，。；]/)[0].length<=12?n.title.split(/[，。；]/)[0]:tableMap.get(n.table).label}
+    const [action,info]=n.title.split('~')
+    if(!action||!info)throw Error('Missing action or instructions: '+text)
+    return {...n,info,title:action}
    })})
   }else if(line){
    const [step,info,state]=line.split('|')
@@ -70,8 +72,10 @@ function buildJourneys(){
  return index
 }
 const journeys=buildJourneys()
+connectOutcomes(journeys)
 const fieldWords=t=>[t.rule,...t.columns.flatMap(c=>[c.label,c.key])].join(' ')
-const detailLink=(id,r,cls='')=>`<a class="${cls}" href="${flowUrl(id,r.key)}">${r.title}</a>`
+const routeKind=r=>r.key==='m'?'主流程':r.key.startsWith('b')?'分支':'异常'
+const detailLink=(id,r,cls='')=>`<a class="${cls}" href="${flowUrl(id,r.key)}"${cls==='isRoute'?' aria-current="page"':''}>${cls==='exception'||cls==='option'?routeKind(r)+' · ':''}${r.title}</a>`
 function routeMenu(g,selected){
  return [[g.main],g.branches,g.errors].map((list,i)=>`<div class="choices group${i}"><b>${['主流程','分支流程','异常处理'][i]}${i?' · '+list.length:''}</b><div>${list.map(r=>detailLink(g.id,r,r===selected?'isRoute':'')).join('')}</div></div>`).join('')
 }
@@ -95,15 +99,15 @@ function drawLanes(steps,g,r,focus){
   const more=s.module?`<a href="${flowUrl(s.module,s.route)}">查看模块泳道 →</a>`:''
   const tip=next?`<div class="connector"><svg viewBox="0 0 100 32" preserveAspectRatio="none" aria-hidden="true"><path d="M${xy(x)} 0 V15 H${xy(y)} V28" vector-effect="non-scaling-stroke"/></svg><i style="left:${xy(y)}%"></i></div>`:''
   return `<div class="laneRow${i+1===focus?' focusRow':''}" id="lane-${i+1}">
-   <div class="track"><div class="node" style="grid-column:${x+1}"><small>${String(i+1).padStart(2,'0')} · ${s.role}</small><strong>${s.title}</strong>${s.state?`<em>${s.state}</em>`:''}</div></div>
-   <div class="explain"><p>${s.info}</p>
+   <div class="track" style="--axis:${xy(x)}%;--line:${i===0?'50%':0};--span:${!i||!next?'50%':'100%'}"><div class="node" data-step="${i+1}" style="grid-column:${x+1}"><small>${String(i+1).padStart(2,'0')} · ${s.role}</small><strong>${s.title}</strong>${s.state?`<em>${s.state}</em>`:''}</div></div>
+   <div class="explain"><div class="narrowTitle"><b>${i+1} · ${s.role}</b>${s.state?`<span>${s.state}</span>`:''}<strong>${s.title}</strong></div><p>${s.info}</p>
     <div class="nodeLinks">${more}<a href="${goTable(s.table)}">${t.label}</a><a href="${goTable(s.table)}/fields">字段 · ${t.columns.length}</a></div>
     ${forks.length?`<div class="forks">${forks.map(f=>detailLink(g.id,f,f.key.startsWith('e')?'exception':'option')).join('')}</div>`:''}
    </div></div>${tip}`
  }).join('')
  return `<div class="lanePanel">
-  <input type="checkbox" id="compact"><label for="compact">紧凑列表</label><span class="guide">箭头表示处理顺序，点击节点旁的链接查看分支和表。窄屏可横滑。</span>
-  <div class="laneScroll" tabindex="0" role="region" aria-label="角色泳道图"><div class="laneGrid" style="--cols:${n};--chart:${n*130+310}px">
+  <input type="checkbox" id="compact"><label for="compact">紧凑列表</label><span class="guide">按编号阅读，点击步骤旁的链接查看分支、异常或字段。</span>
+  <div class="laneScroll" tabindex="0" role="region" aria-label="角色泳道图"><div class="laneGrid" style="--cols:${n}">
    <div class="laneHeader"><div class="track">${columns.map(a=>`<b>${a}</b>`).join('')}</div><b>处理要求与关联表</b></div>
    ${diagram}
   </div></div></div>`
@@ -118,9 +122,11 @@ function lanePage(m,route){
  <div class="laneTitle"><h2>${r.title}<small>${r.steps.length} 步 · ${new Set(r.steps.map(s=>s.role)).size} 个角色</small></h2>
  ${r.from?`<a class="origin" href="${routeUrl(m.id,r.from.key,r.from.at)}">↩ 来源步骤　${r.from.label}</a>`:''}</div>
  ${r.trigger?`<div class="decision"><b>${isError?'异常触发':'进入条件'}</b><span>${r.trigger}</span><b>${isError?'恢复或结案':'后续去向'}</b><span>${r.end}</span></div>`:''}
+ ${isError?`<a class="decisionJump" href="${flowUrl(m.id,r.key)}/results">查看 ${r.results.length} 种核查结果与下一步 ↓</a>`:''}
  ${drawLanes(r.steps,g,r,focus)}
+ ${outcomePanel(r)}
  ${r.related?`<div class="nextRoute">相关操作　${detailLink(m.id,r.related)} →</div>`:''}
- <h2>分支与异常处理</h2><div class="caseList">${g.errors.map(e=>`<a href="${flowUrl(m.id,e.key)}"><strong>${e.title} ↗</strong><span>${e.trigger}</span><span>${e.steps[1].role} · ${e.steps[1].info}</span><span>${e.end}</span></a>`).join('')}</div>
+ <h2>异常处理速查</h2><div class="caseList">${g.errors.map(e=>`<a href="${flowUrl(m.id,e.key)}"><strong>${e.title} ↗</strong><span>${e.trigger}</span><span>${e.steps[1].role} · ${e.steps[1].info}</span><span>${e.end}</span></a>`).join('')}</div>
  </div>`
 }
 function learningSteps(m){
@@ -130,8 +136,9 @@ function learningSteps(m){
 function tableRoutes(key){
  let links=[]
  for(const g of journeys.values())for(const r of g.routes){
-  const i=r.steps.findIndex(s=>s.table===key)
-  if(i>=0)links.push(`<a href="${routeUrl(g.id,r.key,i+1)}">${r.title} · 第 ${i+1} 步</a>`)
+  r.steps.forEach((s,i)=>{
+   if(s.table===key)links.push(`<a href="${routeUrl(g.id,r.key,i+1)}">${routeKind(r)} · ${r.title} · 第 ${i+1} 步 · ${s.role}</a>`)
+  })
  }
- return links.length?`<details class="uses"><summary>关联流程 · ${links.length}</summary><div class="nodeLinks">${links.join('')}</div></details>`:''
+ return links.length?`<details class="uses"><summary>关联流程 · ${links.length} 个步骤</summary><div class="nodeLinks">${links.join('')}</div></details>`:''
 }

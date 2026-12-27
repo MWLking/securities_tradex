@@ -78,7 +78,12 @@ else if(current==='sources'){main.innerHTML=`<div class="wrap reading"><h1>å‚è€
 else listPage();
 let inp=$('.search input');if(inp){inp.value=q;inp.oninput=()=>{q=inp.value.trim();current==='db'?dictionary():catalog()}}
 scrollTo(0,restore?lastScroll:0)
-if((tab==='steps'||tab==='common')&&location.hash.split('/')[3])$('.focusRow')?.scrollIntoView?.({block:'center'})
+if(tab==='steps'||tab==='common'){
+ const [, ,route,point]=location.hash.split('/')
+ if(point==='results')$('.outcomes')?.scrollIntoView?.({block:'start'})
+ else if(point)$('.focusRow')?.scrollIntoView?.({block:'center'})
+ else if(route)$('.laneTitle')?.scrollIntoView?.({block:'start'})
+}
 }
 document.addEventListener('click',e=>{
 let t=e.target.closest('button,a');if(!t)return;
